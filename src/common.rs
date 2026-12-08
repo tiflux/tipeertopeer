@@ -2516,6 +2516,7 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 }
 
 pub fn load_custom_client() {
+    load_tiflux_embedded_options();
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());
@@ -2535,6 +2536,35 @@ pub fn load_custom_client() {
         };
         read_custom_client(&data.trim());
     }
+}
+
+// Same effect as a signed custom.txt, so the build needs no external file.
+fn load_tiflux_embedded_options() {
+    let put = |map: &RwLock<HashMap<String, String>>, pairs: &[(&str, &str)]| {
+        let mut map = map.write().unwrap();
+        for (k, v) in pairs {
+            map.insert(k.to_string(), v.to_string());
+        }
+    };
+    put(
+        &*config::BUILTIN_SETTINGS,
+        &[
+            (keys::OPTION_HIDE_SERVER_SETTINGS, "Y"),
+            (keys::OPTION_HIDE_SECURITY_SETTINGS, "Y"),
+            (keys::OPTION_HIDE_WEBSOCKET_SETTINGS, "Y"),
+            (keys::OPTION_HIDE_TRAY, "Y"),
+            (keys::OPTION_REGISTER_DEVICE, "N"),
+        ],
+    );
+    put(&*config::HARD_SETTINGS, &[("disable-account", "Y")]);
+    put(
+        &*config::OVERWRITE_SETTINGS,
+        &[(keys::OPTION_ALLOW_AUTO_UPDATE, "N")],
+    );
+    put(
+        &*config::OVERWRITE_LOCAL_SETTINGS,
+        &[(keys::OPTION_ENABLE_CHECK_UPDATE, "N")],
+    );
 }
 
 fn read_custom_client_advanced_settings(
