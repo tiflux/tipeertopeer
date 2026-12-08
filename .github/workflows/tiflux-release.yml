@@ -1,0 +1,165 @@
+name: Tiflux release (signed)
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tiflux-release
+  cancel-in-progress: false
+
+env:
+  RUST_VERSION: "1.75"
+  JSIGN_VERSION: "7.5"
+  JSIGN_SHA256: "602a51c3545a6dc4fb99bd2ea7152b26d1345916d0c93ddfbd5936cb735af91c"
+
+jobs:
+  build:
+    uses: ./.github/workflows/tiflux-build.yml
+    with:
+      release: true
+
+  sign-and-release:
+    name: Sign and publish
+    needs: [build]
+    runs-on: windows-2022
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Download unsigned payload
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: tiflux-unsigned-payload
+          path: ./
+
+      - name: Compute version
+        shell: bash
+        run: |
+          base="$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' flutter/pubspec.yaml)"
+          version="${base}+${{ github.run_number }}"
+          echo "TIFLUX_VERSION=${version}" >> "$GITHUB_ENV"
+          echo "HBB_COMMIT=$(git -C libs/hbb_common rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "SOURCE_BASE=${base}" >> "$GITHUB_ENV"
+
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SIGNER_SERVICE_ACCOUNT }}
+          token_format: access_token
+          export_environment_variables: false
+
+      - name: Install jsign
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/jsign.jar" "https://github.com/ebourg/jsign/releases/download/${JSIGN_VERSION}/jsign-${JSIGN_VERSION}.jar"
+          echo "${JSIGN_SHA256}  $RUNNER_TEMP/jsign.jar" | sha256sum -c -
+
+      - name: Sign the payload
+        shell: bash
+        env:
+          GCP_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          KMS_KEYSTORE: ${{ secrets.KMS_KEYSTORE }}
+          KMS_ALIAS: ${{ secrets.KMS_ALIAS }}
+        run: |
+          set -euo pipefail
+          sign() {
+            java -jar "$RUNNER_TEMP/jsign.jar" \
+              --storetype GOOGLECLOUD --keystore "$KMS_KEYSTORE" --alias "$KMS_ALIAS" \
+              --storepass env:GCP_ACCESS_TOKEN \
+              --certfile .github/tiflux_codesign_chain.pem \
+              --alg SHA-256 --tsaurl http://timestamp.sectigo.com --tsmode AUTHENTICODE \
+              --replace "$1"
+          }
+          # Only Tiflux files and the DLLs that ship unsigned; RuntimeBroker keeps its own signature.
+          signed=0
+          while IFS= read -r -d '' f; do
+            case "$f" in
+              *RuntimeBroker*|*RustDeskPrinterDriver*|*usbmmidd_v2*) continue ;;
+            esac
+            if ! powershell -NoProfile -Command "if ((Get-AuthenticodeSignature -LiteralPath '$(cygpath -w "$f")').Status -eq 'Valid') { exit 0 } else { exit 1 }"; then
+              sign "$f"; signed=$((signed+1))
+            fi
+          done < <(find rustdesk -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0)
+          sign rustdesk/TiPeerToPeer.exe
+          echo "Signed $signed unsigned binaries plus TiPeerToPeer.exe"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build the installer wrapper from the signed files
+        shell: bash
+        run: |
+          sed -i '/dpiAware/d' res/manifest.xml
+          pushd ./libs/portable
+          pip3 install -r requirements.txt
+          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/TiPeerToPeer.exe
+          popd
+          cp ./target/release/rustdesk-portable-packer.exe ./TiPeerToPeer-install.exe
+
+      - name: Sign the installer wrapper
+        shell: bash
+        env:
+          GCP_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          KMS_KEYSTORE: ${{ secrets.KMS_KEYSTORE }}
+          KMS_ALIAS: ${{ secrets.KMS_ALIAS }}
+        run: |
+          java -jar "$RUNNER_TEMP/jsign.jar" \
+            --storetype GOOGLECLOUD --keystore "$KMS_KEYSTORE" --alias "$KMS_ALIAS" \
+            --storepass env:GCP_ACCESS_TOKEN \
+            --certfile .github/tiflux_codesign_chain.pem \
+            --alg SHA-256 --tsaurl http://timestamp.sectigo.com --tsmode AUTHENTICODE \
+            --replace TiPeerToPeer-install.exe
+
+      - name: Verify signatures and version
+        shell: powershell
+        run: |
+          foreach ($f in @('.\rustdesk\TiPeerToPeer.exe', '.\TiPeerToPeer-install.exe')) {
+            $s = Get-AuthenticodeSignature -LiteralPath $f
+            if ($s.Status -ne 'Valid') { throw "$f signature: $($s.Status)" }
+          }
+          $v = (Get-Item .\rustdesk\TiPeerToPeer.exe).VersionInfo.FileVersion
+          if ($v -ne $env:TIFLUX_VERSION) { throw "FileVersion '$v' differs from '$env:TIFLUX_VERSION'" }
+
+      - name: Package release files
+        shell: pwsh
+        run: |
+          Compress-Archive -Path .\rustdesk\* -DestinationPath .\TiPeerToPeer.zip
+          $lines = foreach ($f in 'TiPeerToPeer.zip', 'TiPeerToPeer-install.exe') {
+            "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $f"
+          }
+          $lines | Set-Content -Encoding ascii SHA256SUMS
+          @(
+            "TiPeerToPeer $env:TIFLUX_VERSION, built from RustDesk $env:SOURCE_BASE with the Tiflux patches (AGPL-3.0).",
+            "",
+            "Source: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}",
+            "hbb_common: https://github.com/tiflux/hbb_common/tree/$env:HBB_COMMIT"
+          ) | Set-Content -Encoding utf8 release-notes.md
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@26994186c0ac3ef5cae75ac16aa32e8153525f77 # v1
+        with:
+          tag_name: ${{ env.TIFLUX_VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: TiPeerToPeer ${{ env.TIFLUX_VERSION }}
+          body_path: release-notes.md
+          files: |
+            TiPeerToPeer.zip
+            TiPeerToPeer-install.exe
+            SHA256SUMS

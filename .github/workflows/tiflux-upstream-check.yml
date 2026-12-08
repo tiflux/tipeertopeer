@@ -1,0 +1,39 @@
+name: Tiflux upstream check
+
+on:
+  schedule:
+    - cron: "0 12 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Compare with the latest RustDesk release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current="$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' flutter/pubspec.yaml)"
+          latest="$(gh api repos/rustdesk/rustdesk/releases/latest --jq .tag_name)"
+          echo "current=$current latest=$latest"
+          if [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$current" ]; then
+            echo "Up to date."
+            exit 0
+          fi
+          title="Atualizar para ${latest}"
+          existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json title --jq "[.[] | select(.title == \"$title\")] | length")"
+          if [ "$existing" != "0" ]; then
+            echo "Issue already open."
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+            --body "O RustDesk lançou a versão ${latest} (base atual: ${current}). Reaplicar os patches Tiflux sobre a nova versão e validar o build: https://github.com/rustdesk/rustdesk/releases/tag/${latest}"
