@@ -2638,6 +2638,10 @@ class _AboutState extends State<_About> {
       final fingerprint = data['fingerprint'].toString();
       final myId = data['myId'].toString();
       const linkStyle = TextStyle(decoration: TextDecoration.underline);
+      final sourceRef =
+          kTifluxSourceRef.isNotEmpty ? kTifluxSourceRef : kTifluxCommit;
+      final sourceUrl =
+          '$kTifluxSourceRepo/tree/${Uri.encodeComponent(sourceRef)}';
       final scrollController = ScrollController();
       return SingleChildScrollView(
         controller: scrollController,
@@ -2661,20 +2665,30 @@ class _AboutState extends State<_About> {
               SelectionArea(
                   child: Text('${translate('ID')}: $myId')
                       .marginSymmetric(vertical: 4.0)),
+              SelectionArea(
+                  child: Text('Commit: $kTifluxCommit')
+                      .marginSymmetric(vertical: 4.0)),
+              SelectionArea(
+                  child: Text('hbb_common: $kTifluxHbbCommonCommit')
+                      .marginSymmetric(vertical: 4.0)),
               InkWell(
                   onTap: () {
-                    launchUrlString('https://rustdesk.com/privacy.html');
+                    launchUrlString(
+                        'https://www.gnu.org/licenses/agpl-3.0.html');
                   },
-                  child: Text(
-                    translate('Privacy Statement'),
+                  child: const Text(
+                    'AGPL-3.0',
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
+              SelectionArea(
+                  child: Text('Modificado pela Tiflux em $kTifluxModifiedDate')
+                      .marginSymmetric(vertical: 4.0)),
               InkWell(
                   onTap: () {
-                    launchUrlString('https://rustdesk.com');
+                    launchUrlString(sourceUrl);
                   },
                   child: Text(
-                    translate('Website'),
+                    'Source code: $sourceUrl',
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
               Container(
