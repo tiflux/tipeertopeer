@@ -744,6 +744,9 @@ extension WindowsTargetExt on int {
 
 const kCheckSoftwareUpdateFinish = 'check_software_update_finish';
 
+// File transfer opened outside a session asks for the password again; the in-session toolbar entry stays.
+const bool kTifluxShowStandaloneFileTransfer = false;
+
 const String kTifluxSourceRepo = 'https://github.com/tiflux/tipeertopeer';
 const String kTifluxCommit =
     String.fromEnvironment('TIFLUX_COMMIT', defaultValue: 'unknown');

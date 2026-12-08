@@ -577,7 +577,7 @@ abstract class BasePeerCard extends StatelessWidget {
       BuildContext context) async {
     final List<MenuEntryBase<String>> menuItems = [
       _connectAction(context),
-      _transferFileAction(context),
+      if (kTifluxShowStandaloneFileTransfer) _transferFileAction(context),
       _viewCameraAction(context),
       _terminalAction(context),
     ];
@@ -664,7 +664,8 @@ abstract class BasePeerCard extends StatelessWidget {
       padding: menuPadding,
       entries: [
         action('Connect'),
-        action('Transfer file', isFileTransfer: true),
+        if (kTifluxShowStandaloneFileTransfer)
+          action('Transfer file', isFileTransfer: true),
         action('View camera', isViewCamera: true),
         action('Terminal', isTerminal: true),
         if (peer.platform == kPeerPlatformWindows)
