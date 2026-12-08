@@ -2553,6 +2553,7 @@ fn load_tiflux_embedded_options() {
             (keys::OPTION_HIDE_SECURITY_SETTINGS, "Y"),
             (keys::OPTION_HIDE_WEBSOCKET_SETTINGS, "Y"),
             (keys::OPTION_HIDE_TRAY, "Y"),
+            (keys::OPTION_HIDE_POWERED_BY_ME, "Y"),
             (keys::OPTION_REGISTER_DEVICE, "N"),
         ],
     );
