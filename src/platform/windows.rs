@@ -1394,7 +1394,7 @@ pub fn get_install_options() -> String {
 
 pub fn get_silent_install_options(printer_override: Option<bool>) -> &'static str {
     if !is_win_10_or_greater() {
-        return "desktopicon startmenu";
+        return "";
     }
 
     let install_printer = match printer_override {
@@ -1411,9 +1411,9 @@ pub fn get_silent_install_options(printer_override: Option<bool>) -> &'static st
         }
     };
     if install_printer {
-        "desktopicon startmenu printer"
+        "printer"
     } else {
-        "desktopicon startmenu"
+        ""
     }
 }
 
