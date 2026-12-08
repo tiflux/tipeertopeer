@@ -1,0 +1,29 @@
+name: Tiflux submodules
+description: >-
+  Run after actions/checkout (without submodules). Initializes libs/hbb_common, over SSH with a
+  deploy key when one is given (private fork), over plain https otherwise.
+inputs:
+  hbb-common-deploy-key:
+    description: Private deploy key of the hbb_common fork. Empty means the submodule is public.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DEPLOY_KEY: ${{ inputs.hbb-common-deploy-key }}
+      run: |
+        set -euo pipefail
+        if [ -z "$DEPLOY_KEY" ]; then
+          git submodule update --init --recursive
+          exit 0
+        fi
+        # The key lives only in the agent's memory, never on disk.
+        eval "$(ssh-agent -s)" > /dev/null
+        trap 'ssh-agent -k > /dev/null' EXIT
+        printf '%s\n' "$DEPLOY_KEY" | ssh-add - > /dev/null
+        export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new"
+        git -c url."git@github.com:".insteadOf="https://github.com/" submodule update --init --recursive
+        # Later steps must not need the key: point the submodule URL back to https.
+        git submodule sync --recursive > /dev/null
