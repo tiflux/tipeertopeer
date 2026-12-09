@@ -3444,7 +3444,7 @@ pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
 }
 
 fn is_tray_hidden() -> bool {
-    crate::ui_interface::get_builtin_option(hbb_common::config::keys::OPTION_HIDE_TRAY) == "Y"
+    crate::ui_interface::get_builtin_option(base::config::keys::OPTION_HIDE_TRAY) == "Y"
 }
 
 fn get_install_service_commands(path: &str, exe: &str) -> ResultType<InstallCommands> {
