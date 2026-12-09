@@ -280,6 +280,15 @@ jobs:
           popd
           cp ./target/release/rustdesk-portable-packer.exe ./TiPeerToPeer-install.exe
 
+      - name: Check the installer wrapper version
+        if: inputs.release != true
+        shell: powershell
+        run: |
+          $w = (Get-Item .\TiPeerToPeer-install.exe).VersionInfo
+          if ($w.FileVersion -ne $env:TIFLUX_VERSION -or $w.ProductName -ne 'TiPeerToPeer') {
+            throw "Wrapper FileVersion '$($w.FileVersion)' / ProductName '$($w.ProductName)'"
+          }
+
       - name: Zip the portable build
         if: inputs.release != true
         shell: pwsh

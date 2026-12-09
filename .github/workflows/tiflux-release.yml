@@ -140,8 +140,10 @@ jobs:
             $s = Get-AuthenticodeSignature -LiteralPath $f
             if ($s.Status -ne 'Valid') { throw "$f signature: $($s.Status)" }
           }
-          $v = (Get-Item .\rustdesk\TiPeerToPeer.exe).VersionInfo.FileVersion
-          if ($v -ne $env:TIFLUX_VERSION) { throw "FileVersion '$v' differs from '$env:TIFLUX_VERSION'" }
+          foreach ($f in @('.\rustdesk\TiPeerToPeer.exe', '.\TiPeerToPeer-install.exe')) {
+            $v = (Get-Item $f).VersionInfo.FileVersion
+            if ($v -ne $env:TIFLUX_VERSION) { throw "$f FileVersion '$v' differs from '$env:TIFLUX_VERSION'" }
+          }
 
       - name: Package release files
         shell: pwsh

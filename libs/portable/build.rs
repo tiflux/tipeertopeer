@@ -9,6 +9,10 @@ fn main() {
                 winapi::um::winnt::SUBLANG_ENGLISH_US,
             ))
             .set_manifest_file("../../res/manifest.xml");
+        println!("cargo:rerun-if-env-changed=TIFLUX_VERSION");
+        if let Ok(version) = std::env::var("TIFLUX_VERSION") {
+            res.set("FileVersion", &version).set("ProductVersion", &version);
+        }
         match res.compile() {
             Err(e) => {
                 write!(std::io::stderr(), "{}", e).unwrap();
