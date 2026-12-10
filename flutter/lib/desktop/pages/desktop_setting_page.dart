@@ -2638,10 +2638,8 @@ class _AboutState extends State<_About> {
       final fingerprint = data['fingerprint'].toString();
       final myId = data['myId'].toString();
       const linkStyle = TextStyle(decoration: TextDecoration.underline);
-      final sourceRef =
-          kTifluxSourceRef.isNotEmpty ? kTifluxSourceRef : kTifluxCommit;
       final sourceUrl =
-          '$kTifluxSourceRepo/tree/${Uri.encodeComponent(sourceRef)}';
+          '$kTifluxSourceRepo/tree/${Uri.encodeComponent(kTifluxCommit)}';
       final scrollController = ScrollController();
       return SingleChildScrollView(
         controller: scrollController,

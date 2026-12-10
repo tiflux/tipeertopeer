@@ -750,8 +750,6 @@ const bool kTifluxShowStandaloneFileTransfer = false;
 const String kTifluxSourceRepo = 'https://github.com/tiflux/tipeertopeer';
 const String kTifluxCommit =
     String.fromEnvironment('TIFLUX_COMMIT', defaultValue: 'unknown');
-const String kTifluxSourceRef =
-    String.fromEnvironment('TIFLUX_SOURCE_REF', defaultValue: '');
 const String kTifluxHbbCommonCommit =
     String.fromEnvironment('TIFLUX_HBB_COMMIT', defaultValue: 'unknown');
 const String kTifluxModifiedDate =
