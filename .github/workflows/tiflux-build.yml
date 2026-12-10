@@ -143,12 +143,23 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      # subosito/flutter-action needs unzip in Git Bash, which the windows-2022 image no longer ships.
       - name: Install flutter
-        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          architecture: x64
+        shell: pwsh
+        env:
+          FLUTTER_SHA256: b8a7485acd3c6fb23a76b7ac09f89e8d93d62fbff7147c6f5f8c5686d949eeac
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "flutter.zip"
+          Invoke-WebRequest -Uri "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_${env:FLUTTER_VERSION}-stable.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $env:FLUTTER_SHA256) { throw "flutter zip SHA-256 mismatch" }
+          # Same folder subosito/flutter-action used; the engine step below writes into it.
+          $parent = "C:\hostedtoolcache\windows\flutter"
+          $root = Join-Path $parent "stable-${env:FLUTTER_VERSION}-x64"
+          7z x $zip "-o$parent" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z failed" }
+          Move-Item (Join-Path $parent "flutter") $root
+          "FLUTTER_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$root\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Replace engine with the RustDesk custom flutter engine
         run: |
