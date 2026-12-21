@@ -2421,6 +2421,9 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
     // For compatibility
     command = '--connect';
     id = uri.path.substring("/new/".length);
+  } else if (uri.authority == "file-transfer" && uri.path.startsWith("/new/")) {
+    command = '--file-transfer';
+    id = uri.path.substring("/new/".length);
   } else if (uri.authority == "config") {
     if (isAndroid || isIOS) {
       final allowDeepLinkServerSettings =
